@@ -1,0 +1,545 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[spanish,provide=*]{babel}
+% geometry.sty y booktabs.sty no están instalados en este MiKTeX: equivalentes mínimos
+\setlength{\textwidth}{17cm}
+\setlength{\oddsidemargin}{-0.54cm}
+\setlength{\evensidemargin}{-0.54cm}
+\setlength{\marginparsep}{0pt}
+\setlength{\marginparwidth}{0pt}
+\setlength{\textheight}{25cm}
+\setlength{\topmargin}{-0.19cm}
+\setlength{\headheight}{0pt}
+\setlength{\footskip}{1cm}
+\newcommand{\toprule}{\hline}
+\newcommand{\midrule}{\hline}
+\newcommand{\bottomrule}{\hline}
+\usepackage{graphicx}
+\usepackage{longtable,array,tabularx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+
+\newcommand{\sig}[1]{\texttt{#1}}
+\newcommand{\NV}{\mbox{\footnotesize \emph{NO VERIFICADO --- revisar en Logisim}}}
+\newcommand{\fuente}[1]{\emph{#1}}
+
+\begin{document}
+\thispagestyle{empty}
+\begin{center}
+{\LARGE \bf Informe S-MIPS Multiciclo}\\[0.8em]
+{\large Proyecto S-MIPS 2026-2027}\\[1.2em]
+{\large Estudiante: \textbf{Luis David Gil Quintana}}\\[0.6em]
+{\large Fecha: \today}
+\end{center}
+
+\bigskip
+
+\section{1. Identificación y uso de VHDL}
+
+\noindent\textbf{Qué se ha verificado.} El archivo \sig{circuit/smips.circ} declara exactamente nueve circuitos:
+\sig{Board}, \sig{CPU}, \sig{Memory}, \sig{Instruction\_Decoder}, \sig{Control\_Unit},
+\sig{Branch\_Control}, \sig{Datapath}, \sig{Register\_File} y \sig{ALU} (una entrada
+\texttt{$<$circuit name=``...''$>$} por cada uno). La búsqueda
+\texttt{Select-String -Path circuit\textbackslash smips.circ -Pattern "vhdl","entity"}
+devuelve \textbf{0 coincidencias}; las únicas librerías declaradas son
+\texttt{\#Wiring, \#Gates, \#Plexers, \#Arithmetic, \#FPArithmetic, \#Memory, \#I/O, \#Base}, y los
+componentes instanciados son exclusivamente los de Logisim nativo
+(\texttt{Pin, Tunnel, Splitter, Bit Extender, Constant, AND Gate, OR Gate, NOT Gate, NAND Gate, NOR Gate, XOR Gate, Multiplexer, Decoder, Comparator, Shifter, Register, D Flip-Flop, Text}).
+
+\noindent\textbf{Conclusión sobre VHDL.} \emph{Ninguna entidad VHDL está incrustada en \sig{smips.circ}}; los seis subcircuitos obligatorios existen como circuitos nativos de Logisim. No se usa VHDL; no hay archivos \sig{.vhd} en la entrega (R23).
+
+\section{2. Diagrama de la ruta de datos y señales reales}
+
+La figura~\ref{fig:datapath} es el esquema de la ruta de datos reconstruido de las instancias y túneles reales de \sig{Datapath} (registros \sig{PC}, \sig{IR}, \sig{MDR}, \sig{A}, \sig{B} y \sig{ALUout} en \sig{smips.circ}:5931--5960; instancias \sig{ALU} y \sig{Register\_File} en 6013--6014; extensiones de 16 a 32 bits con signo y sin signo en 510--570/1630--1690). Los nombres en azul son señales de control verificadas como túneles; cuando el orden de selección de un multiplexor no ha podido seguirse hasta el cableado se marca expresamente como \NV. La jerarquía de la figura~\ref{fig:jerarquia} se mantiene solo como resumen de contención.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=4mm and 4mm,
+  every node/.style={draw,rounded corners=2pt,font=\ttfamily\scriptsize,inner sep=3pt}]
+\node (cpu) {CPU};
+\node[below left=2mm and 6mm of cpu] (dec) {Instruction\_Decoder};
+\node[below left=6mm and 2mm of cpu] (cu) {Control\_Unit};
+\node[below right=6mm and 2mm of cpu] (bc) {Branch\_Control};
+\node[below right=2mm and 6mm of cpu] (dp) {Datapath};
+\node[below=8mm of dp] (rf) {Register\_File};
+\node[right=6mm of rf] (alu) {ALU};
+\draw (cpu.south west) -- (dec.north);
+\draw (cpu.south) -- (cu.north);
+\draw (cpu.south) -- (bc.north);
+\draw (cpu.south east) -- (dp.north);
+\draw (dp.south west) -- (rf.north);
+\draw (dp.south east) -- (alu.north);
+\end{tikzpicture}
+\caption{Jerarquía verificada en \sig{circuit/smips.circ} (líneas 895--898 y 6013--6014).}
+\label{fig:jerarquia}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=stealth,
+  bloque/.style={draw,rounded corners=1.5pt,font=\ttfamily\tiny,inner sep=2pt,align=center},
+  reg/.style={bloque,fill=blue!6},
+  mux/.style={bloque,fill=black!7},
+  ctl/.style={font=\ttfamily\tiny,blue!65!black},
+  dato/.style={font=\ttfamily\tiny,black!70}]
+\node[reg] (pc) at (0.7,7.5) {PC};
+\node[bloque] (add4) at (2.4,7.5) {+4};
+\node[mux] (muxpc) at (4.3,7.5) {MUX\\PCSource};
+\node[reg] (ir) at (6.5,7.5) {IR};
+\node[bloque] (dec) at (6.5,6.2) {Instruction\_Decoder\\OP[5:0], funct[5:0]};
+\node[reg] (rf) at (0.7,4.7) {Register\_File\\rs,rt,rd};
+\node[reg] (ra) at (2.8,5.4) {A};
+\node[reg] (rb) at (2.8,4.1) {B};
+\node[bloque] (ext) at (2.8,2.8) {Ext 16$\to$32\\signo / cero};
+\node[mux] (muxa) at (4.9,5.6) {MUX\\ALUSrcA};
+\node[mux] (muxb) at (4.9,4.1) {MUX\\ALUSrcB};
+\node[bloque] (alu) at (6.9,4.7) {ALU\\OP[2:0]};
+\node[reg] (alo) at (8.8,4.7) {ALUout};
+\node[mux] (muxio) at (8.8,3.1) {MUX\\IorD};
+\node[bloque] (mem) at (11.0,3.1) {Memoria\\ADDR / RDATA\\WDATA / BE / WE};
+\node[reg] (mdr) at (11.0,1.6) {MDR};
+\node[mux] (muxmr) at (8.8,1.6) {MUX\\MemToReg};
+\node[bloque] (tty) at (12.7,1.6) {TTY\\DATA[6:0]};
+
+\draw[->] (pc) -- (add4);
+\draw[->] (add4) -- (muxpc);
+\draw[->] (muxpc.north) -- ++(0,0.45) -| (pc.north);
+\node[ctl] at (2.4,8.15) {\sig{PCwr}, \sig{PCEnable}};
+\node[ctl] at (4.3,6.85) {\sig{PCSource[1:0]}};
+\draw[->] (ir.south) -- (dec.north);
+\draw[->] (pc.south) -- ++(0,-0.35) -| (muxio.north);
+\node[ctl] at (7.7,6.55) {\sig{IorD}};
+\draw[->] (muxio) -- (mem.west);
+\node[dato] at (9.8,3.35) {\sig{MEM\_ADDR}};
+\draw[->] (mem.north) -- ++(0,3.5) -| (ir.east);
+\node[dato] at (11.3,6.4) {\sig{MEM\_RDATA} $\to$ \sig{IRwr}};
+\draw[->] (mem.south) -- (mdr.north);
+\node[ctl] at (11.35,2.25) {\sig{MDRwr}};
+\draw[->] (dec.west) -- ++(-0.5,0) |- (rf.east);
+\node[ctl] at (0.7,6.0) {\sig{RegDst}, \sig{Regwr}};
+\draw[->] (rf.north) -- (ra.west);
+\draw[->] (rf.east) -- (rb.west);
+\node[ctl] at (1.3,5.5) {\sig{Awr}};
+\node[ctl] at (1.3,3.85) {\sig{Bwr}};
+\draw[->] (ir.south west) -- ++(-3.2,-3.1) -- (ext.east);
+\node[dato] at (5.0,2.35) {inmediato 16 bits};
+\draw[->] (ra.east) -- (muxa.west);
+\draw[->] (pc.south west) -- ++(-1.6,-2.0) |- (muxa.north);
+\node[ctl] at (4.9,6.05) {\sig{ALUSrcA}};
+\draw[->] (rb.east) -- (muxb.west);
+\draw[->] (ext.north) -- ++(0,0.7) -- (muxb.south);
+\node[ctl] at (4.9,3.25) {\sig{ALUSrcB[1:0]}};
+\draw[->] (muxa.east) -- (alu.north west);
+\draw[->] (muxb.east) -- (alu.south west);
+\node[ctl] at (6.2,5.5) {\sig{ALU\_Control[2:0]}};
+\draw[->] (alu.east) -- (alo.west);
+\node[ctl] at (7.6,5.05) {\sig{ALUwr}};
+\draw[->] (alo.south) -- (muxio.east);
+\node[ctl] at (8.9,3.8) {\sig{IorD}=1};
+\draw[->] (alo.east) -- ++(0.45,0) |- (muxmr.north);
+\draw[->] (mdr.west) -- (muxmr.east);
+\node[ctl] at (9.8,1.15) {\sig{MemToReg}};
+\draw[->] (muxmr.west) -- ++(-6.0,0) |- (rf.south);
+\node[ctl] at (5.2,0.8) {escritura RF: \sig{Regwr}, \sig{RegDst}};
+\draw[->] (rb.south) -- ++(0,-2.35) -| (mem.south east);
+\node[ctl] at (10.7,2.0) {\sig{MemWr}/\sig{MEM\_WE}, \sig{MEM\_BE}};
+\draw[->] (mdr.east) -- (tty.west);
+\node[ctl] at (11.9,1.1) {\sig{TTYWE}};
+\draw[->] (alu.south east) -- ++(0,-1.05) node[right,dato] {\sig{Zero}};
+\node[ctl] at (7.0,3.05) {$\to$ \sig{Branch\_Control}: \sig{PCwrCond}};
+\node[font=\tiny\itshape] at (4.3,6.48) {NO VERIFICADO};
+\node[font=\tiny\itshape] at (4.9,3.45) {NO VERIFICADO};
+\end{tikzpicture}
+\caption{Ruta de datos de \sig{Datapath}: componentes y señales de control trazados en \sig{smips.circ}. Las dos etiquetas ``NO VERIFICADO'' señalan los multiplexores cuya codificación numérica de selección no se ha podido seguir hasta el cableado; la existencia de las señales y su nombre sí está verificada (tabla~\ref{tab:senales}).}
+\label{fig:datapath}
+\end{figure}
+
+La tabla~\ref{tab:senales} recoge \textbf{nombres de túnel realmente presentes} en cada subcircuito. No se han añadido señales que no aparezcan en el fichero. Los anchos citados son los declarados explícitamente en los atributos \texttt{width} de esos túneles.
+
+\begin{longtable}{@{}p{3.1cm}p{12.4cm}@{}}
+\caption{Señales verificadas por subcircuito (túneles de \sig{smips.circ}).}\label{tab:senales}\\
+\toprule
+\textbf{Subcircuito} & \textbf{Túneles observados (selección representativa)} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Subcircuito} & \textbf{Túneles observados (selección representativa)} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{\textit{Continúa...}}\\
+\endfoot
+\bottomrule
+\endlastfoot
+\sig{CPU} &
+\sig{CLK, RESET, MEM\_RDATA, MEM\_ADDR, MEM\_WDATA, MEM\_BE, MEM\_WE, TTY\_DATA, TTY\_WE, HALT};
+\sig{PCwr, PCwrCond, PCsource, PCEnable, Irwr, IorD, MDRwr, Regwr, RegDst, MemToReg, Awr, Bwr, ALUwr, ALUSrcA, ALUSrcB, ALUControl, MemWr, TTY, SysCall, Zero, Illegal, Load, Store, Branch, Jump, R, LoadType} \\
+\sig{Instruction\_Decoder} &
+Entradas \sig{OP, funct}; salidas \sig{Illegal, R, IsR, IsAdd, IsAddu, IsSub, IsAnd, IsOr, IsSlt, IsSll, IsSrl, IsJr, IsSyscall, IsLoad, IsLW, IsLB, IsLBU, IsStore, IsSW, IsSB, IsBranch, IsBeq, IsBne, IsJump, IsJ, IsJal, IsImm, IsAddi, Addi, addiu, andi, ori, stli, lui, LoadType} \\
+\sig{Control\_Unit} &
+\sig{Qstate, Dstate} (ambos de 4 bits), \sig{S0}--\sig{S15}, \sig{CLK, RST, Illegal, IsR, IsLoad, IsStore, IsBranch, IsJump, IsJr, IsImm, IsJal, SysCall, SysCall\_Value, SysPrint, SysExit, Syscall\_Unkown}; controles \sig{PCwr, PCwrCond, PCSource, IRwr, IorD, MDRwr, Awr, Bwr, ALUwr, ALUSrcA, ALUSrcB (2 bits), ALU\_Control (3 bits), RegDst, Regwr, MemToReg, MemWrite, TTYWE, HALT, LoadType} \\
+\sig{Branch\_Control} &
+\sig{PCwr, PCwrCond, ZeroF, beq, bne, BRtaken, PCEnable} \\
+\sig{Datapath} &
+\sig{PC, IR, MDR, ALUOut, PC\_NEXT, Jump\_Target}; \sig{A, B, RD1, RD2, RA1, RA2}; \sig{REG\_WR, WriteRegister, WriteData, Byte\_Enable, SB\_Data, SELECTED\_BYTE, SELECTED\_BYTE\_sign, SELECTED\_BYTE\_zero, LoadType}; \sig{ALU\_Control, ALUSrcA, ALUSrcB, ALUwr, IorD, MemToReg}; \sig{MEM\_ADDR, MEM\_WDATA, MEM\_BE, MEM\_WE, TTY, TTY\_DATA, TTY\_WE, Zero} \\
+\sig{Register\_File} &
+\sig{CLK, RST, Regwr, rs, rt, rd, wa\_wr, wd, rd1, rd2}; \sig{R0}--\sig{R31} y \sig{R0O}--\sig{R31O}; \sig{wd28, wd29, we28, we29} \\
+\sig{ALU} &
+\sig{A, B, OP, shamt, MAIN}; selección de operación \sig{ADD, MINUS, AND, OR, COMP\_SIGNED, LOGICAL\_LEFT, LOGICAL\_RIGHT}; resultado \sig{ZERO/ZeroF} \\
+\end{longtable}
+
+\section{3. Máquina de estados de \sig{Control\_Unit}}
+
+El propio fichero \sig{smips.circ} contiene, dentro de \sig{Control\_Unit}, dos bloques de texto (líneas 3867--3944) titulados \emph{MAPA DE ESTADOS (Qstate, 4 bits)} y \emph{GUIA DE TRANSICIONES (FSM multicycle)}. La tabla~\ref{tab:estados} reproduce literalmente el primero y la tabla~\ref{tab:trans} el segundo. El registro de estado es un componente \sig{Register} de 4 bits conectado a los túneles \sig{Qstate}/\sig{Dstate} (verificado en las líneas 2738, 2758, 3841). \textbf{La lógica combinacional de próximo estado no se ha trazado compuerta a compuerta}: \NV.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}llp{9.3cm}@{}}
+\toprule
+\textbf{Código} & \textbf{Estado} & \textbf{Descripción según la anotación del circuito} \\
+\midrule
+0000 & S0 FETCH & Trae instrucción: IR$\leftarrow$Mem[PC], PC$\leftarrow$PC+4 \\
+0001 & S1 DECODE & Decodifica y lee RF[rs], RF[rt] $\rightarrow$ A,B \\
+0010 & S2 MEM\_ADDR & Calcula dirección: ALUOut$\leftarrow$A+offset \\
+0011 & S3 MEM\_READ & Lee memoria: MDR$\leftarrow$Mem[ALUOut] \\
+0100 & S4 LOAD\_WB & Write-back load: RF[rt]$\leftarrow$MDR \\
+0101 & S5 MEM\_WRITE & Escribe memoria: Mem[ALUOut]$\leftarrow$B \\
+0110 & S6 R\_EXEC & Ejecuta R-type: ALUOut$\leftarrow$A op B \\
+0111 & S7 R\_WB & Write-back R: RF[rd]$\leftarrow$ALUOut \\
+1000 & S8 BRANCH & Evalúa branch y actualiza PC si aplica \\
+1001 & S9 JUMP & Actualiza PC con destino de salto \\
+1010 & S10 IMM\_EXEC & Ejecuta I-type/LUI: ALUOut$\leftarrow$A op imm \\
+1011 & S11 IMM\_WB & Write-back I: RF[rt]$\leftarrow$ALUOut \\
+1100 & S12 SYSCALL & Decide acción según \$v0 \\
+1101 & S13 PRINT & Imprime valor por TTY \\
+1110 & S14 HALT & Detiene la CPU \\
+1111 & S15 (libre) & Estado no utilizado \\
+\bottomrule
+\end{tabular}
+\caption{Codificación documentada en el texto incrustado en \sig{smips.circ}.}
+\label{tab:estados}
+\end{table}
+
+\begin{longtable}{@{}p{2.8cm}p{5.2cm}p{7.3cm}@{}}
+\caption{Transiciones documentadas en la anotación del circuito.}\label{tab:trans}\\
+\toprule
+\textbf{Estado actual} & \textbf{Condición} & \textbf{Estado siguiente} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Estado actual} & \textbf{Condición} & \textbf{Estado siguiente} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\textit{Continúa...}}\\
+\endfoot
+\bottomrule
+\endlastfoot
+S0 FETCH & siempre & S1 DECODE \\
+S1 DECODE & IsLoad OR IsStore & S2 MEM\_ADDR \\
+S1 DECODE & IsR & S6 R\_EXEC \\
+S1 DECODE & IsBranch & S8 BRANCH \\
+S1 DECODE & IsJump OR IsJr & S9 JUMP \\
+S1 DECODE & IsImm & S10 IMM\_EXEC \\
+S1 DECODE & IsSysCall & S12 SYSCALL \\
+S1 DECODE & Illegal & S14 HALT \\
+S2 MEM\_ADDR & IsLoad & S3 MEM\_READ \\
+S2 MEM\_ADDR & IsStore & S5 MEM\_WRITE \\
+S3 MEM\_READ & siempre & S4 LOAD\_WB \\
+S4 LOAD\_WB & siempre & S0 FETCH \\
+S5 MEM\_WRITE & siempre & S0 FETCH \\
+S6 R\_EXEC & siempre & S7 R\_WB \\
+S7 R\_WB & siempre & S0 FETCH \\
+S8 BRANCH & siempre & S0 FETCH \\
+S9 JUMP & siempre & S0 FETCH \\
+S10 IMM\_EXEC & siempre & S11 IMM\_WB \\
+S11 IMM\_WB & siempre & S0 FETCH \\
+S12 SYSCALL & SysPrint (v0==11) & S13 PRINT \\
+S12 SYSCALL & SysExit (v0==10) & S14 HALT \\
+S12 SYSCALL & otro caso & S0 FETCH \\
+S13 PRINT & siempre & S0 FETCH \\
+S14 HALT & siempre & S14 HALT \\
+\end{longtable}
+
+\section{4. Valor de las señales de control en cada estado}
+
+La red de la \sig{Control\_Unit} sí se ha trazado: un decodificador de 4 bits (\sig{Decoder} en \sig{smips.circ}:3803--3806) genera \sig{S0}--\sig{S15}, y la lógica de salida (compuertas en 3670--3785 y cables en 4010--4070) combina esos estados con las señales \sig{Is*}. Las ecuaciones obtenidas son:
+
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\sig{PCwr} $= S0 \lor S9$ &
+\sig{PCwrCond} $= S8$ \\
+\sig{IRwr} $= S0$ &
+\sig{IorD} $= S3 \lor S5$ \\
+\sig{MDRwr} $= S3$ &
+\sig{Awr} $= \sig{Bwr} = S1$ \\
+\sig{ALUwr} $= S1 \lor S2 \lor S6 \lor S10$ &
+\sig{ALUSrcA} $= S2 \lor S6 \lor S8 \lor S10$ \\
+\sig{RegDst} $= S4 \lor S11$ &
+\sig{Regwr} $= S4 \lor S7 \lor S11 \lor (S9 \land \sig{IsJal})$ \\
+\sig{MemToReg} $= S4$ &
+\sig{MemWrite} $= S5$ \\
+\sig{TTYWE} $= S13$ &
+\sig{HALT} $= S14$ \\
+\end{tabular}
+\end{center}
+
+\noindent Las tablas~\ref{tab:ctrlA} y~\ref{tab:ctrlB} trasladan esas ecuaciones a niveles 0/1 por estado; `Op'' en \sig{ALU\_Control} significa que el valor depende de la instrucción y se detalla en la sección~5. \sig{SysPrint} y \sig{SysExit} son comparadores: \sig{SysPrint}~$=(\sig{SysCall\_Value}=11)$ y \sig{SysExit}~$=(\sig{SysCall\_Value}=10)$ (constantes \texttt{0xb}/\texttt{0xa} en \sig{smips.circ}:3405--3414, comparadores en 3835--3839 y cables en 4121--4124), relevantes solo en \sig{S12}.
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+\textbf{Señal} & \textbf{S0} & \textbf{S1} & \textbf{S2} & \textbf{S3} & \textbf{S4} & \textbf{S5} & \textbf{S6} & \textbf{S7} \\
+\midrule
+\sig{PCwr}      & 1&0&0&0&0&0&0&0 \\
+\sig{PCwrCond}  & 0&0&0&0&0&0&0&0 \\
+\sig{IRwr}      & 1&0&0&0&0&0&0&0 \\
+\sig{IorD}      & 0&0&0&1&0&1&0&0 \\
+\sig{MDRwr}     & 0&0&0&1&0&0&0&0 \\
+\sig{Awr}       & 0&1&0&0&0&0&0&0 \\
+\sig{Bwr}       & 0&1&0&0&0&0&0&0 \\
+\sig{ALUwr}     & 0&1&1&0&0&0&1&0 \\
+\sig{ALUSrcA}   & 0&0&1&0&0&0&1&0 \\
+\sig{RegDst}    & 0&0&0&0&1&0&0&0 \\
+\sig{Regwr}     & 0&0&0&0&1&0&0&1 \\
+\sig{MemToReg}  & 0&0&0&0&1&0&0&0 \\
+\sig{MemWrite}  & 0&0&0&0&0&1&0&0 \\
+\sig{TTYWE}     & 0&0&0&0&0&0&0&0 \\
+\sig{HALT}      & 0&0&0&0&0&0&0&0 \\
+\sig{ALU\_Control} & 000&000&000&000&000&000&Op&000 \\
+\bottomrule
+\end{tabular}
+\caption{Valores de control trazados, estados S0--S7 (extracción de \sig{smips.circ}:3670--3785, 4010--4070).}
+\label{tab:ctrlA}
+\end{table}
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+\textbf{Señal} & \textbf{S8} & \textbf{S9} & \textbf{S10} & \textbf{S11} & \textbf{S12} & \textbf{S13} & \textbf{S14} & \textbf{S15} \\
+\midrule
+\sig{PCwr}      & 0&1&0&0&0&0&0&0 \\
+\sig{PCwrCond}  & 1&0&0&0&0&0&0&0 \\
+\sig{IRwr}      & 0&0&0&0&0&0&0&0 \\
+\sig{IorD}      & 0&0&0&0&0&0&0&0 \\
+\sig{MDRwr}     & 0&0&0&0&0&0&0&0 \\
+\sig{Awr}       & 0&0&0&0&0&0&0&0 \\
+\sig{Bwr}       & 0&0&0&0&0&0&0&0 \\
+\sig{ALUwr}     & 0&0&1&0&0&0&0&0 \\
+\sig{ALUSrcA}   & 1&0&1&0&0&0&0&0 \\
+\sig{RegDst}    & 0&0&0&1&0&0&0&0 \\
+\sig{Regwr}     & 0&\sig{IsJal}&0&1&0&0&0&0 \\
+\sig{MemToReg}  & 0&0&0&0&0&0&0&0 \\
+\sig{MemWrite}  & 0&0&0&0&0&0&0&0 \\
+\sig{TTYWE}     & 0&0&0&0&0&1&0&0 \\
+\sig{HALT}      & 0&0&0&0&0&0&1&0 \\
+\sig{ALU\_Control} & 001&000&Op&000&000&000&000&000 \\
+\bottomrule
+\end{tabular}
+\caption{Valores de control trazados, estados S8--S15 (misma fuente que la tabla~\ref{tab:ctrlA}).}
+\label{tab:ctrlB}
+\end{table}
+
+\noindent \textbf{Lo que sigue sin verificarse.} Los buses \sig{PCSource[1:0]} y \sig{ALUSrcB[1:0]} se construyen con divisores usados como condensadores de bits (\sig{smips.circ}:1350--1370 y 1260--1310). Sus ecuaciones bit a bit sí se han extraído:
+
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\sig{PCSource} bit A $= S8 \lor \lnot(S9 \land \sig{IsJr})$ &
+bit B $= \lnot(S9 \land \sig{IsJr}) \lor S0 \lor S1$ \\
+\sig{ALUSrcB} bit A $= S1 \lor S2 \lor S10$ &
+bit B $= S1 \lor S6 \lor S8$ \\
+\end{tabular}
+\end{center}
+
+\noindent sin que el orden de esos bits dentro del bus y la codificación numérica final en los multiplexores del \sig{Datapath} hayan podido seguirse de forma inequívoca: el valor numérico por estado de esos dos buses es \emph{NO VERIFICADO}. Tampoco se ha trazado \sig{PCEnable}, que aparece en \sig{CPU}/\sig{Branch\_Control} y depende además de \sig{Zero}, \sig{beq} y \sig{bne} (tabla~\ref{tab:senales}); su valor por estado es \emph{NO VERIFICADO}. Las señales \sig{Is*} de entrada al control (\sig{IsLoad, IsStore, IsR, IsBranch, IsJump, IsJr, IsImm, IsJal, IsLui, IsSysCall, Illegal}) son condiciones del decodificador, no salidas de estado, y su codificación \sig{OP}/\sig{FUNCT} se documenta en la sección~5.
+
+\section{5. Codificación de la ALU y salidas del decodificador}
+
+\subsection{ALU}
+El multiplexor de 8 entradas de la \sig{ALU} (\sig{smips.circ}:8271--8276, \texttt{select=3}) recibe, de arriba abajo, \sig{ADD, MINUS, AND, OR, COMP\_SIGNED, LOGICAL\_LEFT, LOGICAL\_RIGHT} y \sig{B}; los túneles de origen están en 8099--8122, 8152--8154 y 8189--8244, y los cables a las entradas del multiplexor en 8389--8405. Las etiquetas ``000''--``110'' y la anotación \texttt{OPS 000-110} están en 8296--8327. La correspondencia es por tanto la de la tabla~\ref{tab:alu}.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}p{2.0cm}p{5.1cm}p{8.2cm}@{}}
+\toprule
+\textbf{\sig{ALU\_Control}} & \textbf{Operación en la ALU} & \textbf{Evidencia en \sig{smips.circ}} \\
+\midrule
+000 & \sig{ADD}      & túneles 8100/8233, entrada 8403 \\
+001 & \sig{MINUS}    & túneles 8104/8216, entrada 8399 \\
+010 & \sig{AND}      & túneles 8116/8201, entrada 8394 \\
+011 & \sig{OR}       & túneles 8120/8191, entrada 8390 \\
+100 & \sig{COMP\_SIGNED} & túneles 8153/8196, entrada 8392 \\
+101 & \sig{LOGICAL\_LEFT} & túneles 8108/8206, entrada 8396 \\
+110 & \sig{LOGICAL\_RIGHT} & túneles 8112/8221, entrada 8401 \\
+111 & \sig{B} (passthrough) & túnel 8238, entrada 8405; fuera de \texttt{OPS 000-110} \\
+\bottomrule
+\end{tabular}
+\caption{Codificación real del multiplexor de la ALU. El código 111 existe como última entrada del multiplexor, pero el circuito solo anuncia operaciones para 000--110.}
+\label{tab:alu}
+\end{table}
+
+En la \sig{Control\_Unit}, \sig{ALU\_Control} es un bus de 3 bits ensamblado por el divisor en 3090--3100 y la lógica en 3034--3085. Los bits trazados son:
+
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+bit 0 $= \sig{ALU\_SUB} \lor \sig{ALU\_OR} \lor \sig{ALU\_SLL}$ &
+bit 1 $= \sig{ALU\_AND} \lor \sig{ALU\_OR} \lor \sig{ALU\_SRL}$ \\
+\multicolumn{2}{@{}l@{}}{bit 2 $= \sig{ALU\_SLT} \lor \sig{ALU\_SLL} \lor \sig{ALU\_SRL}$}
+\end{tabular}
+\end{center}
+
+\noindent y las señales que los activan se enumeran en la tabla~\ref{tab:aluctrl}. Los nombres sin prefijo \sig{Is} son túneles de entrada a la \sig{Control\_Unit} (\sig{smips.circ}:2847--2921).
+
+\begin{table}[htbp]
+\centering\scriptsize
+\begin{tabular}{@{}p{4.4cm}p{10.9cm}@{}}
+\toprule
+\textbf{Señal de selección} & \textbf{Ecuación trazada en \sig{Control\_Unit}} \\
+\midrule
+\sig{ALU\_ADD} & $(S0 \lor S1 \lor S2) \lor (S6 \land (\sig{Add} \lor \sig{Addu})) \lor (S10 \land (\sig{Addi} \lor \sig{Addiu}))$ \\
+\sig{ALU\_SUB} & $S8 \lor (S6 \land \sig{Sub})$ \\
+\sig{ALU\_AND} & $(\sig{R\_and} \land S6) \lor (S10 \land \sig{Andi})$ \\
+\sig{ALU\_OR}  & $(\sig{R\_or} \land S6) \lor (S10 \land \sig{Ori})$ \\
+\sig{ALU\_SLT} & $(\sig{R\_SLT} \land S6) \lor (S10 \land \sig{Slti})$ \\
+\sig{ALU\_SLL} & $\sig{R\_SLL} \land S6$ \\
+\sig{ALU\_SRL} & $\sig{R\_SRL} \land S6$ \\
+\bottomrule
+\end{tabular}
+\caption{Selección de la operación ALU según estado e instrucción. De aquí salen los valores de las tablas~\ref{tab:ctrlA}--\ref{tab:ctrlB}: 000 en S0--S5, S7, S9 y S11--S15; 001 en S8; y \sig{Op} en S6 y S10, donde el código final es el de la tabla~\ref{tab:alu} según la señal activa.}
+\label{tab:aluctrl}
+\end{table}
+
+\noindent El efecto de \sig{IsLui} en esta selección no ha podido seguirse hasta el bus \sig{ALU\_Control}: el túnel existe en la \sig{Control\_Unit} (\sig{smips.circ}:3593), pero no aparece en ninguna de las ecuaciones trazadas, por lo que no se le atribuye código ALU. No se usan constantes de VHDL como evidencia.
+
+\subsection{Instruction\_Decoder}
+Cuatro bloques de texto ``Ecuación'' incrustados en el propio subcircuito (\sig{smips.circ}:2279--2316) documentan las condiciones \sig{OP}/\sig{FUNCT}. Se transcriben literalmente; son anotaciones del circuito, no un trazado compuerta a compuerta.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}p{3.0cm}p{12.3cm}@{}}
+\toprule
+\textbf{Grupo} & \textbf{Condición $\to$ señal} \\
+\midrule
+R tipo, \sig{OP=00} &
+\sig{FUNCT=20}$\to$\sig{IsAdd}, 21$\to$\sig{IsAddu}, 22$\to$\sig{IsSub}, 24$\to$\sig{IsAnd}, 25$\to$\sig{IsOr}, 2A$\to$\sig{IsSlt}, 00$\to$\sig{IsSll}, 02$\to$\sig{IsSrl}, 08$\to$\sig{IsJr}, 0C$\to$\sig{IsSysCall} \\
+Branch / salto &
+\sig{OP=04}$\to$\sig{IsBeq}, 05$\to$\sig{IsBne}, 02$\to$\sig{IsJ}, 03$\to$\sig{IsJal} \\
+Inmediato &
+\sig{OP=08}$\to$\sig{IsAddi}, 09$\to$\sig{IsAddiu}, 0A$\to$\sig{IsSlti}, 0C$\to$\sig{IsAndi}, 0D$\to$\sig{IsOri}, 0F$\to$\sig{IsLui} \\
+Memoria &
+\sig{OP=23}$\to$\sig{IsLw}, 20$\to$\sig{IsLb}, 24$\to$\sig{IsLbu}, 2B$\to$\sig{IsSw}, 28$\to$\sig{IsSb} \\
+\bottomrule
+\end{tabular}
+\caption{Condiciones documentadas por las anotaciones ``Ecuación'' de \sig{Instruction\_Decoder} (\sig{smips.circ}:2279--2316).}
+\label{tab:decoder}
+\end{table}
+
+\noindent La correspondencia entre estas señales \sig{Is*} (anotaciones del decodificador) y los túneles \sig{Add}, \sig{R\_and}, \sig{Andi}, etc. (entradas de la \sig{Control\_Unit}) no se ha trazado compuerta a compuerta, así que no se afirma que sean el mismo cable.
+
+\section{6. Ciclos por clase de instrucción}
+
+La anotación del circuito asigna un ``Ciclo N'' a cada estado. La tabla~\ref{tab:ciclos} traslada esas etiquetas a las clases de instrucción; los totales son solo la suma de esas etiquetas, \textbf{no una medición}. Como \sig{run\_tests.py} no pudo ejecutarse (sección~8), la columna de medición real queda sin verificar.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}p{5.1cm}p{5.4cm}p{4.8cm}@{}}
+\toprule
+\textbf{Clase} & \textbf{Estados según anotación} & \textbf{Medición real} \\
+\midrule
+R-type & S0(c1)$\rightarrow$S1(c2)$\rightarrow$S6(c3)$\rightarrow$S7(c4): 4 ciclos & \NV \\
+I-ALU / LUI & S0(c1)$\rightarrow$S1(c2)$\rightarrow$S10(c3)$\rightarrow$S11(c4): 4 ciclos & \NV \\
+Load & S0(c1)$\rightarrow$S1(c2)$\rightarrow$S2(c3)$\rightarrow$S3(c4)$\rightarrow$S4(c5): 5 ciclos & \NV \\
+Store & S0(c1)$\rightarrow$S1(c2)$\rightarrow$S2(c3)$\rightarrow$S5(c4): 4 ciclos & \NV \\
+Branch & S0(c1)$\rightarrow$S1(c2)$\rightarrow$S8(c3): 3 ciclos & \NV \\
+Jump / JAL / JR & S0(c1)$\rightarrow$S1(c2)$\rightarrow$S9(c3): 3 ciclos & \NV \\
+Syscall print (11) & S0(c1)$\rightarrow$S1(c2)$\rightarrow$S12(c3)$\rightarrow$S13(c4): 4 ciclos & \NV \\
+Syscall exit (10) / ilegal & S0$\rightarrow$S1$\rightarrow$S12$\rightarrow$S14 (S14 sin ciclo declarado) & \NV \\
+\bottomrule
+\end{tabular}
+\caption{Ciclos documentados en el texto incrustado en \sig{smips.circ}; no medidos.}
+\label{tab:ciclos}
+\end{table}
+
+\section{7. Cobertura de los programas de \sig{tests/}}
+
+El repositorio tenía una carpeta \sig{test/} (singular) con seis archivos; se ha renombrado a \sig{tests/} porque \sig{tools/run\_tests.py} explora \texttt{programs/*.asm} y \texttt{tests/*.asm} y R23 exige esa ruta. Los seis archivos son \sig{test\_andi.asm}, \sig{test\_imm.asm}, \sig{test\_lui.asm}, \sig{test\_mult.asm}, \sig{test\_sb.asm} y \sig{test\_sw.asm}.
+
+\noindent La tabla~\ref{tab:cobertura} se ha construido leyéndolos y se nombra el archivo cuando el caso solo aparece en algunos. ``NO CUBIERTO'' significa que la instrucción no aparece en ninguno de los seis (verificado por búsqueda de mnemónicos), no que la CPU no la implemente. La igualdad de salida con MARS es \emph{NO VERIFICADO}.
+
+\begin{longtable}{@{}p{3.5cm}p{5.3cm}p{6.5cm}@{}}
+\caption{Cobertura real de la Tabla de casos de la guía por \sig{tests/}.}\label{tab:cobertura}\\
+\toprule
+\textbf{Fila de la guía} & \textbf{Casos exigidos} & \textbf{Observado en los 6 archivos de \sig{tests/}} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Fila de la guía} & \textbf{Casos exigidos} & \textbf{Observado en los 6 archivos de \sig{tests/}} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\textit{Continúa...}}\\
+\endfoot
+\bottomrule
+\endlastfoot
+\sig{add}, \sig{sub} & positivos y con operando negativo & \sig{add} en los 6; \sig{addi} con negativo en todos. \sig{sub}: NO CUBIERTO en \sig{tests/}. \\
+\sig{and}, \sig{or} & unos en bits 31:16 & \sig{andi}/\sig{ori} con \sig{0x8000} en \sig{test\_andi}/\sig{test\_imm}; \sig{ori} también en \sig{test\_lui}, \sig{test\_sb} y \sig{test\_sw}. \sig{and}/\sig{or} R-type: NO CUBIERTOS. \\
+\sig{slt}, \sig{slti} & resultado 1 y 0, con negativo & \sig{slti} en los 6; en \sig{test\_imm}, \sig{-1} da 1 y \sig{0,-1} da 0. \sig{slt}: NO CUBIERTO. \\
+\sig{sll}, \sig{srl} & shamt 0 y $\neq$0; \sig{srl} de negativo & \sig{sll} shamt=4 y \sig{srl} shamt=28 en la rutina de impresión compartida por los 6; \sig{srl} sobre \sig{-1}/\sig{-7} en \sig{test\_imm}/\sig{test\_andi}. shamt=0: NO CUBIERTO explícitamente. \\
+\sig{addi} & inmediato negativo & Sí: \sig{addi \$s1,\$zero,-7} (\sig{test\_andi}), \sig{addi \$t0,\$zero,-1} (\sig{test\_imm}) y \sig{addi \$t1,\$t1,-1} en los 6. \\
+\sig{addiu}, \sig{addu} & vía \sig{li} y \sig{move} & NO CUBIERTOS: ningún \sig{li} ni \sig{move} en \sig{tests/}. (\sig{la} en \sig{test\_sb}/\sig{test\_sw} es otra pseudoinstrucción.) \\
+\sig{andi}, \sig{ori} & bit 15 del inmediato a 1 & Sí: \sig{andi \$a0,\$s1,0xff0f} (\sig{test\_andi}), \sig{andi \$t1,\$t0,0xff09} (\sig{test\_imm}), \sig{ori \$a0,\$zero,0x8000} (\sig{test\_andi}), \sig{ori \$t2,\$zero,0x8000} (\sig{test\_imm}); ejemplos genéricos: \sig{ori \$t2,\$t0,0x5678} (\sig{test\_lui}), \sig{ori \$t6,\$t6,0x5678} (\sig{test\_sb}) y \sig{ori \$t0,\$t0,0xf00d} (\sig{test\_sw}). \\
+\sig{lui} & inmediato con bit 15 a 1 & Sí: \sig{lui \$t1,0x8001} en \sig{test\_lui}; \sig{lui \$t0,0x8070} en \sig{test\_sw}. \\
+\sig{lw}, \sig{sw} & desplazamiento + y -- & Desplazamientos positivos verificados (\sig{0,1,4,5,8}) en \sig{test\_sb}/\sig{test\_sw}; desplazamiento negativo: NO CUBIERTO. \\
+\sig{lb}, \sig{lbu} & byte con bit 7 a 1, dos posiciones & NO CUBIERTOS: no aparecen \sig{lb} ni \sig{lbu} en \sig{tests/}. \\
+\sig{sb} & cuatro posiciones + verificar con \sig{lw} & Sí: \sig{test\_sb} escribe \sig{0xaa,0xbb,0xcc,0xdd} en desplazamientos \sig{0,1,2,3} y verifica con \sig{lw}; también \sig{sb} en desplazamiento 5. \\
+\sig{beq}, \sig{bne} & tomado/no tomado y salto atrás & Sí: \sig{beq \$t3,\$zero,ih\_letra} y \sig{bne \$t1,\$zero,ih\_bucle} en los 6; \sig{bne} con salto atrás en \sig{test\_mult}. \\
+\sig{j} & al menos una vez & Sí: \sig{j ih\_imprime} en los 6 archivos. \\
+\sig{jal}, \sig{jr} & procedimiento no hoja con \sig{\$ra} en pila & Aparecen \sig{jal}/\sig{jr} en los 6, pero solo en la rutina hoja \sig{imprimir\_hex}/\sig{nueva\_linea}; no se guarda \sig{\$ra} en la pila. Caso no hoja: NO CUBIERTO. \\
+\sig{syscall} & servicios 11 y 10 & Sí: \sig{addi \$v0,\$zero,11}/\sig{syscall} en impresión y \sig{addi \$v0,\$zero,10}/\sig{syscall} al final de los 6. \\
+\sig{\$zero} & escribir y comprobar que sigue a 0 & NO CUBIERTO: los 6 leen \sig{\$zero}, pero ninguno escribe en él. \\
+\end{longtable}
+
+\noindent Otros incumplimientos verificados de R21: ninguno de los seis archivos empieza con un comentario que \emph{enumere} las instrucciones y casos cubiertos (empiezan con \sig{.text} o con un comentario de una línea de diagnóstico). La salida impresa por test (2--3 palabras hexadecimales de 8 caracteres más espacios y saltos de línea) cabe en el TTY, pero que coincida con MARS es \NV.
+
+\section{8. Resultados de \sig{run\_tests.py} y limitaciones}
+
+\subsection{Resultado real de la ejecución}
+
+Se ejecutó \texttt{python tools/run\_tests.py} en el estado entregado (tras el renombrado a \sig{tests/}). El archivo completo y sin editar de la transcripción está en \sig{salida-tests.txt}. \textbf{El proceso terminó con código 1, stdout vacío (0 bytes)} y este stderr:
+
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
+Traceback (most recent call last):
+  File "...\tools\run_tests.py", line 75, in <module>
+    main()
+  File "...\tools\run_tests.py", line 42, in main
+    subprocess.run([sys.executable, str(HERE/'assemble.py'), str(fuente), '-o', str(imagen)],
+                   check=True, capture_output=True, text=True)
+subprocess.CalledProcessError: Command '[...assemble.py ... programs\arithmetic.asm ...]'
+returned non-zero exit status 1.
+\end{lstlisting}
+
+La causa se comprobó por separado: \texttt{python tools/assemble.py programs/arithmetic.asm} falla con \texttt{FileNotFoundError: [WinError 2] El sistema no puede encontrar el archivo especificado}, porque \texttt{Get-Command java} devuelve \emph{not found}, \texttt{where.exe java} no encuentra ningún ejecutable, y una búsqueda recursiva de \sig{Mars4\_5.jar}/\sig{logisim-evolution.jar} en las rutas probables del equipo devuelve 0 resultados; además \sig{MARS\_JAR}/\sig{LOGISIM\_JAR} están vacías y las rutas por defecto no existen. En consecuencia: \textbf{no hay ningún resultado ``OK'', ningún recuento de programas correctos y ningún número de ciclos medido}. Cualquier cifra que apareciera antes en este informe era ficticia y ha sido eliminada.
+
+\subsection{Limitaciones e incidencias declaradas}
+
+\begin{enumerate}
+\item \textbf{Ejecución no verificada:} sin Java 21, MARS 4.5 ni Logisim 5.0.0 configurados no se puede comprobar la corrección funcional ni la salida TTY de los 13 programas. \NV.
+\item \textbf{Valores de control por estado:} trazados y recogidos en las tablas~\ref{tab:ctrlA}--\ref{tab:ctrlB}; solo quedan \NV la codificación numérica de \sig{PCSource}/\sig{ALUSrcB} y la señal \sig{PCEnable} (sección~4).
+\item \textbf{ALU y decodificador:} la correspondencia código$\rightarrow$operación y las condiciones \sig{OP}/\sig{FUNCT} se documentan en la sección~5 a partir del multiplexor de la ALU y de las anotaciones incrustadas; no se usan constantes de VHDL como evidencia. El efecto de \sig{IsLui} sobre \sig{ALU\_Control} sigue sin trazarse. \NV.
+\item \textbf{Cobertura incompleta de R21:} faltan \sig{sub, and, or, slt, addiu, addu, lb, lbu}, desplazamiento negativo en \sig{lw}/\sig{sw}, shamt=0, llamada no hoja con \sig{\$ra} en pila, escritura en \sig{\$zero} y el comentario de enumeración inicial (sección~7).
+\item \textbf{Sin archivos \sig{.vhd}:} no se usa VHDL; no hay archivos \sig{.vhd} en la entrega (R23).
+\item \textbf{Script generador obsoleto:} \sig{tools/gen\_control\_unit.py} describe 12 estados (\sig{FETCH, DECODE, EXEC\_R, EXEC\_I, ADDR, MEM\_READ, MEM\_WRITE, BRANCH, JUMP, SYSCALL, WB, HALT}) con códigos distintos. Ninguno de sus nombres (\sig{STATE\_REG, C\_FETCH, PC\_WRITE\_CTL}, etc.) aparece en \sig{smips.circ}, que usa \sig{Qstate}/\sig{S0}--\sig{S15}. Se ha tomado como fuente el circuito entregado, no ese script.
+\item \textbf{Nombre del estudiante:} Luis David Gil Quintana, confirmado por el estudiante y corroborado con los metadatos de autor de Git.
+\end{enumerate}
+
+\subsection{Conclusión}
+
+Solo se afirma lo que está respaldado por los ficheros: la jerarquía de nueve circuitos nativos, los nombres de señales y estados presentes en \sig{smips.circ}, la red de control trazada, la codificación de la ALU, las anotaciones de estados/transiciones/ciclos y de decodificación incrustadas en él, el contenido de los seis programas de \sig{tests/} y el fallo real de \sig{run\_tests.py}. \textbf{No se afirma que la CPU cumpla R1--R23 ni que todas las pruebas pasen}; ese juicio requiere la verificación en Logisim que aquí se marca como \NV.
+
+\end{document}

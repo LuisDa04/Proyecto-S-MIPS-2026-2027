@@ -1,0 +1,42 @@
+Comando ejecutado: python tools/run_tests.py
+Directorio de trabajo: D:\Luisi\Proyecto-S-MIPS-2026-2027
+Codigo de salida del proceso: 1
+
+Salida estandar (stdout): VACIA (0 bytes). El script no imprimio ninguna linea porque fallo antes de la fase de ejecucion.
+
+Salida de error (stderr), transcrita literalmente:
+Traceback (most recent call last):
+  File "D:\Luisi\Proyecto-S-MIPS-2026-2027\tools\run_tests.py", line 75, in <module>
+    main()
+    ~~~~^^
+  File "D:\Luisi\Proyecto-S-MIPS-2026-2027\tools\run_tests.py", line 42, in main
+    subprocess.run([sys.executable, str(HERE/'assemble.py'), str(fuente), '-o', str(imagen)],
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                   check=True, capture_output=True, text=True)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\OLED\AppData\Local\Programs\Python\Python313\Lib\subprocess.py", line 579, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['C:\\Users\\OLED\\AppData\\Local\\Programs\\Python\\Python313\\python.exe', 'D:\\Luisi\\Proyecto-S-MIPS-2026-2027\\tools\\assemble.py', 'D:\\Luisi\\Proyecto-S-MIPS-2026-2027\\programs\\arithmetic.asm', '-o', 'C:\\Users\\OLED\\AppData\\Local\\Temp\\smips-probar-6uffittm\\arithmetic.hex']' returned non-zero exit status 1.
+
+Causa raiz comprobada por separado (no inventada): al ejecutar directamente
+  python tools/assemble.py programs/arithmetic.asm -o %TEMP%\smips-diag.hex
+se obtiene el mismo tipo de fallo. El fragmento final de ese stderr es:
+  File "C:\Users\OLED\AppData\Local\Programs\Python\Python313\Lib\subprocess.py", line 1550, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] El sistema no puede encontrar el archivo especificado
+
+Verificacion de entorno realizada en la misma sesion:
+  Get-Command java        -> NOT FOUND
+  where.exe java          -> "INFORMACIÓN: no se pudo encontrar ningún archivo para los patrones dados."
+  LOGISIM_JAR             -> (vacia)
+  MARS_JAR                -> (vacia)
+  ~/Apps/mars/Mars4_5.jar -> False
+  /snap/logisim-evolution-snapcraft/current/jar/logisim-evolution.jar -> False
+  Busqueda recursiva de Mars4_5.jar y logisim-evolution.jar en C:\Users\OLED\Apps,
+  C:\Users\OLED\Downloads y D:\Luisi -> 0 resultados.
+  Directorios de JDK probables revisados sin resultado: C:\Program Files\Java,
+  C:\Program Files\Eclipse Adoptium, C:\Users\OLED\.jdks.
+
+Por tanto NO se ha podido verificar el funcionamiento de la CPU ni el numero de ciclos de ningun programa. No se han inventado resultados "OK" ni cuentas de ciclos.
